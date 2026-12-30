@@ -5,6 +5,7 @@ let room = null;
 let me = null;
 let isHost = false;
 let myRole = null;
+let myVote = null;
 
 const $ = id => document.getElementById(id);
 
@@ -47,7 +48,7 @@ function enter(code, host) {
     $('qrWrap').classList.remove('hidden');
 
     socket.emit('room:qr', {}, r => {
-      if (r.ok) $('qr').src = r.dataUrl;
+      if (r?.ok) $('qr').src = r.dataUrl;
     });
 
     $('hostControls').classList.remove('hidden');
@@ -102,7 +103,7 @@ document.querySelectorAll('[data-phase]').forEach(button => {
   };
 });
 
-// จัดการผลโหวต
+// Host สรุปผลโหวต
 $('resolve').onclick = () => {
   socket.emit('host:resolve-vote');
 };
@@ -117,7 +118,7 @@ socket.on('player:private', p => {
   me = p;
   myRole = p.role;
 
-  if (p.role) {
+  if (p.role && roleInfo[p.role]) {
     $('roleBox').classList.remove('hidden');
     $('roleName').textContent = roleInfo[p.role][0];
     $('roleDesc').textContent = roleInfo[p.role][1];
@@ -167,7 +168,7 @@ socket.on('room:update', r => {
     r.phase !== 'vote'
   );
 
-  // แสดงรายการกำจัดผู้เล่น
+  // แสดงรายการกำจัดผู้เล่นสำหรับ Host
   $('eliminateControls').classList.toggle(
     'hidden',
     !['night', 'vote'].includes(r.phase) || !isHost
@@ -200,25 +201,50 @@ socket.on('room:update', r => {
   $('voteHint').textContent =
     myRole === 'Mute'
       ? 'คุณเป็นคนใบ้: ห้ามพูดหรือพิมพ์ แต่ยังโหวตได้'
-      : 'เลือกผู้เล่นที่สงสัย';
+      : 'เลือกผู้เล่นที่สงสัยได้ 1 คน';
 
+  // แสดงเฉพาะผู้เล่นที่ยังมีชีวิตและไม่ใช่ตัวเอง
   $('voteList').innerHTML = r.players
-    .filter(p => p.alive && p.id !== socket.id)
+    .filter(p => p.alive && !p.isHost && p.id !== socket.id)
     .map(p => `
-      <button data-vote="${p.id}">
-        โหวต ${escapeHtml(p.name)}
+      <button
+        data-vote="${p.id}"
+        class="${myVote === p.id ? 'selected' : ''}"
+        ${!me?.alive ? 'disabled' : ''}
+      >
+        ${myVote === p.id ? '✓ เลือกแล้ว: ' : 'โหวต '}
+        ${escapeHtml(p.name)}
       </button>
     `).join('');
 
   document.querySelectorAll('[data-vote]').forEach(button => {
     button.onclick = () => {
-      socket.emit('vote:cast', {
-        targetId: button.dataset.vote
-      });
+      if (!me?.alive) return;
+
+      const targetId = button.dataset.vote;
+
+      socket.emit('vote:cast', { targetId });
+
+      myVote = targetId;
 
       $('voteStatus').textContent = 'ส่งคะแนนแล้ว';
+
+      // แสดงเป้าหมายที่เลือก
+      document.querySelectorAll('[data-vote]').forEach(b => {
+        const selected = b.dataset.vote === myVote;
+        b.classList.toggle('selected', selected);
+        b.textContent =
+          (selected ? '✓ เลือกแล้ว: ' : 'โหวต ') +
+          b.textContent.replace(/^(✓ เลือกแล้ว: |โหวต )/, '');
+      });
     };
   });
+
+  // ล้างคะแนนที่เลือกเมื่อออกจากช่วงโหวต
+  if (r.phase !== 'vote') {
+    myVote = null;
+    $('voteStatus').textContent = '';
+  }
 
   // แสดงผลเกม
   $('result').classList.toggle(
@@ -227,24 +253,58 @@ socket.on('room:update', r => {
   );
 
   if (r.phase === 'result') {
+    const winnerText =
+      r.result === 'Werewolves'
+        ? '🐺 ฝ่ายหมาป่าชนะ'
+        : r.result === 'Villagers'
+          ? '🌕 ฝ่ายชาวบ้านชนะ'
+          : '🌑 เกมสิ้นสุดแล้ว';
+
     $('result').innerHTML = `
       <p class="eyebrow">THE GAME IS OVER</p>
 
-      <h2>
-        ${r.result === 'Werewolves'
-          ? '🐺 ฝ่ายหมาป่าชนะ'
-          : '🌕 ฝ่ายชาวบ้านชนะ'}
-      </h2>
+      <h2>${winnerText}</h2>
 
       <p>เปิดเผยบทบาทผู้เล่น</p>
 
       ${r.players.map(p => `
         <p>
           ${escapeHtml(p.name)} —
-          ${roleInfo[p.role]?.[0] || 'ยังไม่มีบทบาท'}
+          ${roleInfo[p.role]?.[0] || 'HOST'}
+          ${p.alive ? '' : ' · ถูกกำจัด'}
         </p>
       `).join('')}
+
+      ${isHost ? `
+        <button id="restartGame" type="button">
+          ↻ เริ่มเกมใหม่
+        </button>
+      ` : `
+        <p>รอ Host เริ่มเกมรอบใหม่...</p>
+      `}
     `;
+
+    // ปุ่มเริ่มเกมใหม่สำหรับ Host
+    const restartButton = $('restartGame');
+
+    if (restartButton) {
+      restartButton.onclick = () => {
+        if (!confirm('เริ่มเกมใหม่โดยให้สมาชิกทุกคนอยู่ในห้องเดิม?')) {
+          return;
+        }
+
+        restartButton.disabled = true;
+        restartButton.textContent = 'กำลังเริ่มเกมใหม่...';
+
+        socket.emit('host:restart', {}, response => {
+          if (!response?.ok) {
+            alert(response?.error || 'เริ่มเกมใหม่ไม่สำเร็จ');
+            restartButton.disabled = false;
+            restartButton.textContent = '↻ เริ่มเกมใหม่';
+          }
+        });
+      };
+    }
   }
 });
 
