@@ -1,1 +1,126 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100e16"><title>Werewolf — The Dark Village</title><link rel="stylesheet" href="/style.css"></head><body><main class="shell"><header><div class="moon">☾</div><p class="eyebrow">A SOCIAL DEDUCTION GAME</p><h1>THE DARK <em>VILLAGE</em></h1><p class="sub">ความลับซ่อนอยู่ในเงามืด · 5–20 PLAYERS</p></header><section id="home" class="panel"><h2>เริ่มต้นการเดินทาง</h2><label>ชื่อที่ใช้ในเกม<input id="name" maxlength="20" placeholder="ใส่ชื่อของคุณ"></label><label class="host-setting">จำนวนผู้เล่นสูงสุด (ไม่รวม Host)<select id="maxPlayers"><option value="5">5 คน</option><option value="6">6 คน</option><option value="7" selected>7 คน</option><option value="8">8 คน</option><option value="9">9 คน</option><option value="10">10 คน</option><option value="11">11 คน</option><option value="12">12 คน</option><option value="13">13 คน</option><option value="14">14 คน</option><option value="15">15 คน</option><option value="16">16 คน</option><option value="17">17 คน</option><option value="18">18 คน</option><option value="19">19 คน</option><option value="20">20 คน</option></select><small>เริ่มเกมได้ตั้งแต่ 5 คน และเพิ่มผู้เล่นได้จนถึงจำนวนที่กำหนด</small></label><div class="actions"><button id="create" class="primary">สร้างห้องในฐานะ Host</button><div class="join"><input id="roomCode" maxlength="6" placeholder="รหัสห้อง"><button id="join">เข้าร่วมห้อง</button></div></div><p id="error" class="error"></p></section><section id="game" class="panel hidden"><div class="roomhead"><div><p class="eyebrow">ROOM CODE</p><h2 id="code">------</h2></div><span id="phase" class="pill">LOBBY</span></div><div id="qrWrap" class="qr hidden"><img id="qr" alt="QR code สำหรับเข้าร่วมห้อง"><small>สแกนเพื่อเข้าร่วมห้องนี้</small></div><h3>ผู้เล่น <span id="count">0</span>/<span id="maxCount">7</span></h3><ul id="players" class="players"></ul><div id="roleBox" class="role hidden"><p class="eyebrow">YOUR SECRET ROLE</p><h2 id="roleName">—</h2><p id="roleDesc"></p></div><div id="hostControls" class="controls hidden"><button id="start" class="primary" disabled>สุ่มบทบาทและเริ่มเกม</button><div class="phasebuttons"><button data-phase="night">🌙 กลางคืน</button><button data-phase="discussion">☀️ อภิปราย</button><button data-phase="vote">⚖️ โหวต</button><button data-phase="result">🏆 จบเกม</button></div><div id="voteControls" class="hidden"><h3>จัดการผลโหวต</h3><button id="resolve">นับคะแนนและตัดสินผล</button></div><div id="eliminateControls"><h3>Host: จัดการผู้เล่นที่ถูกกำจัด</h3><div id="eliminateList"></div></div></div><div id="playerControls" class="hidden"><h3>ลงคะแนน</h3><p class="muted" id="voteHint">เลือกผู้เล่นที่สงสัย</p><div id="voteList"></div><p id="voteStatus" class="muted"></p></div><div id="result" class="result hidden"></div><button id="leave" class="ghost">ออกจากหน้าห้อง</button></section><footer>TRUST NO ONE · QUESTION EVERYONE</footer></main><script src="/socket.io/socket.io.js"></script><script src="/app.js"></script></body></html>
+
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#100e16">
+  <title>Werewolf — The Dark Village</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="shell">
+  <header>
+    <div class="moon">☾</div>
+    <p class="eyebrow">A SOCIAL DEDUCTION GAME</p>
+    <h1>THE DARK <em>VILLAGE</em></h1>
+    <p class="sub">ความลับซ่อนอยู่ในเงามืด · 3–20 PLAYERS</p>
+  </header>
+
+  <section id="home" class="panel">
+    <h2>เริ่มต้นการเดินทาง</h2>
+
+    <label>
+      ชื่อที่ใช้ในเกม
+      <input id="name" maxlength="20" placeholder="ใส่ชื่อของคุณ">
+    </label>
+
+    <label class="host-setting">
+      จำนวนผู้เล่นสูงสุด (ไม่รวม Host)
+      <select id="maxPlayers">
+        <option value="3">3 คน</option>
+        <option value="4">4 คน</option>
+        <option value="5">5 คน</option>
+        <option value="6">6 คน</option>
+        <option value="7" selected>7 คน</option>
+        <option value="8">8 คน</option>
+        <option value="9">9 คน</option>
+        <option value="10">10 คน</option>
+        <option value="11">11 คน</option>
+        <option value="12">12 คน</option>
+        <option value="13">13 คน</option>
+        <option value="14">14 คน</option>
+        <option value="15">15 คน</option>
+        <option value="16">16 คน</option>
+        <option value="17">17 คน</option>
+        <option value="18">18 คน</option>
+        <option value="19">19 คน</option>
+        <option value="20">20 คน</option>
+      </select>
+      <small>เริ่มเกมได้ตั้งแต่ 3 คน และเพิ่มผู้เล่นได้จนถึงจำนวนที่กำหนด</small>
+    </label>
+
+    <div class="actions">
+      <button id="create" class="primary">สร้างห้องในฐานะ Host</button>
+      <div class="join">
+        <input id="roomCode" maxlength="6" placeholder="รหัสห้อง">
+        <button id="join">เข้าร่วมห้อง</button>
+      </div>
+    </div>
+
+    <p id="error" class="error"></p>
+  </section>
+
+  <section id="game" class="panel hidden">
+    <div class="roomhead">
+      <div>
+        <p class="eyebrow">ROOM CODE</p>
+        <h2 id="code">------</h2>
+      </div>
+      <span id="phase" class="pill">LOBBY</span>
+    </div>
+
+    <div id="qrWrap" class="qr hidden">
+      <img id="qr" alt="QR code สำหรับเข้าร่วมห้อง">
+      <small>สแกนเพื่อเข้าร่วมห้องนี้</small>
+    </div>
+
+    <h3>ผู้เล่น <span id="count">0</span>/<span id="maxCount">7</span></h3>
+    <ul id="players" class="players"></ul>
+
+    <div id="roleBox" class="role hidden">
+      <p class="eyebrow">YOUR SECRET ROLE</p>
+      <h2 id="roleName">—</h2>
+      <p id="roleDesc"></p>
+    </div>
+
+    <div id="hostControls" class="controls hidden">
+      <button id="start" class="primary" disabled>สุ่มบทบาทและเริ่มเกม</button>
+
+      <div class="phasebuttons">
+        <button data-phase="night">🌙 กลางคืน</button>
+        <button data-phase="discussion">☀️ อภิปราย</button>
+        <button data-phase="vote">⚖️ โหวต</button>
+        <button data-phase="result">🏆 จบเกม</button>
+      </div>
+
+      <div id="voteControls" class="hidden">
+        <h3>จัดการผลโหวต</h3>
+        <button id="resolve">นับคะแนนและตัดสินผล</button>
+      </div>
+
+      <div id="eliminateControls">
+        <h3>Host: จัดการผู้เล่นที่ถูกกำจัด</h3>
+        <div id="eliminateList"></div>
+      </div>
+    </div>
+
+    <div id="playerControls" class="hidden">
+      <h3>ลงคะแนน</h3>
+      <p class="muted" id="voteHint">เลือกผู้เล่นที่สงสัย</p>
+      <div id="voteList"></div>
+      <p id="voteStatus" class="muted"></p>
+    </div>
+
+    <div id="result" class="result hidden"></div>
+
+    <button id="leave" class="ghost">ออกจากหน้าห้อง</button>
+  </section>
+
+  <footer>TRUST NO ONE · QUESTION EVERYONE</footer>
+</main>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
