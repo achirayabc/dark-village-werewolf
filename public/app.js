@@ -1,4 +1,3 @@
-
 const socket = io();
 
 let room = null;
@@ -6,328 +5,262 @@ let me = null;
 let isHost = false;
 let myRole = null;
 let myVote = null;
+let currentPhase = null;
+let hasEntered = false;
 
 const $ = id => document.getElementById(id);
+const TOKEN_KEY = 'darkVillageToken';
 
 const roleInfo = {
-  Werewolf: [
-    'WEREWOLF',
-    'คุณอยู่ฝ่ายหมาป่า ร่วมมือกับหมาป่าคนอื่นเพื่อกำจัดชาวบ้าน'
-  ],
-  Seer: [
-    'SEER',
-    'คุณสามารถตรวจสอบฝ่ายของผู้เล่นได้ ให้ Host เป็นผู้ดำเนินการตรวจสอบ'
-  ],
-  Guardian: [
-    'GUARDIAN',
-    'คุณคือผู้พิทักษ์ ให้ Host เป็นผู้ดำเนินการปกป้องผู้เล่นในแต่ละคืน'
-  ],
-  Mute: [
-    'THE MUTE',
-    'คุณห้ามพูดหรือพิมพ์ข้อความในช่วงอภิปราย แต่ยังสามารถโหวตได้'
-  ],
-  Villager: [
-    'VILLAGER',
-    'คุณคือชาวบ้าน ใช้การสังเกตและอภิปรายเพื่อค้นหาหมาป่า'
-  ]
+  Werewolf: ['WEREWOLF', 'เธเธธเธ“เธญเธขเธนเนเธเนเธฒเธขเธซเธกเธฒเธเนเธฒ เธฃเนเธงเธกเธกเธทเธญเธเธฑเธเธซเธกเธฒเธเนเธฒเธเธเธญเธทเนเธเน€เธเธทเนเธญเธเธณเธเธฑเธ”เธเธฒเธงเธเนเธฒเธ'],
+  Seer: ['SEER', 'เธเธธเธ“เธชเธฒเธกเธฒเธฃเธ–เธ•เธฃเธงเธเธชเธญเธเธเนเธฒเธขเธเธญเธเธเธนเนเน€เธฅเนเธเนเธ”เน เนเธซเน Host เน€เธเนเธเธเธนเนเธ”เธณเน€เธเธดเธเธเธฒเธฃเธ•เธฃเธงเธเธชเธญเธ'],
+  Guardian: ['GUARDIAN', 'เธเธธเธ“เธเธทเธญเธเธนเนเธเธดเธ—เธฑเธเธฉเน เนเธซเน Host เน€เธเนเธเธเธนเนเธ”เธณเน€เธเธดเธเธเธฒเธฃเธเธเธเนเธญเธเธเธนเนเน€เธฅเนเธเนเธเนเธ•เนเธฅเธฐเธเธทเธ'],
+  Mute: ['THE MUTE', 'เธเธธเธ“เธซเนเธฒเธกเธเธนเธ”เธซเธฃเธทเธญเธเธดเธกเธเนเธเนเธญเธเธงเธฒเธกเนเธเธเนเธงเธเธญเธ เธดเธเธฃเธฒเธข เนเธ•เนเธขเธฑเธเธชเธฒเธกเธฒเธฃเธ–เนเธซเธงเธ•เนเธ”เน'],
+  Villager: ['VILLAGER', 'เธเธธเธ“เธเธทเธญเธเธฒเธงเธเนเธฒเธ เนเธเนเธเธฒเธฃเธชเธฑเธเน€เธเธ•เนเธฅเธฐเธญเธ เธดเธเธฃเธฒเธขเน€เธเธทเนเธญเธเนเธเธซเธฒเธซเธกเธฒเธเนเธฒ']
 };
 
-function err(t) {
-  $('error').textContent = t || '';
+function err(message) {
+  if ($('error')) $('error').textContent = message || '';
 }
 
 function enter(code, host) {
   room = code;
-  isHost = host;
-
-  $('home').classList.add('hidden');
-  $('game').classList.remove('hidden');
-  $('code').textContent = code;
-
-  if (host) {
-    $('qrWrap').classList.remove('hidden');
-
-    socket.emit('room:qr', {}, r => {
-      if (r?.ok) $('qr').src = r.dataUrl;
+  isHost = !!host;
+  hasEntered = true;
+  $('home')?.classList.add('hidden');
+  $('game')?.classList.remove('hidden');
+  if ($('code')) $('code').textContent = code;
+  if (isHost) {
+    $('qrWrap')?.classList.remove('hidden');
+    $('hostControls')?.classList.remove('hidden');
+    $('playerControls')?.classList.add('hidden');
+    socket.emit('room:qr', {}, response => {
+      if (response?.ok && $('qr')) $('qr').src = response.dataUrl;
     });
-
-    $('hostControls').classList.remove('hidden');
   } else {
-    $('playerControls').classList.remove('hidden');
+    $('playerControls')?.classList.remove('hidden');
+    $('hostControls')?.classList.add('hidden');
   }
 }
 
-// สร้างห้อง
-$('create').onclick = () => {
+$('create')?.addEventListener('click', () => {
   err('');
-
   socket.emit('room:create', {
-    name: $('name').value || 'Host',
-    maxPlayers: Number($('maxPlayers').value)
-  }, r => {
-    if (r.ok) {
-      enter(r.code, true);
-    } else {
-      err(r.error);
-    }
+    name: $('name')?.value || 'Host',
+    maxPlayers: Number($('maxPlayers')?.value)
+  }, response => {
+    if (!response?.ok) return err(response?.error || 'เธชเธฃเนเธฒเธเธซเนเธญเธเนเธกเนเธชเธณเน€เธฃเนเธ');
+    localStorage.setItem(TOKEN_KEY, response.token);
+    enter(response.code, true);
   });
-};
+});
 
-// เข้าร่วมห้อง
-$('join').onclick = () => {
+$('join')?.addEventListener('click', () => {
   err('');
-
   socket.emit('room:join', {
-    code: $('roomCode').value,
-    name: $('name').value
-  }, r => {
-    if (r.ok) {
-      enter($('roomCode').value.toUpperCase(), false);
+    code: $('roomCode')?.value,
+    name: $('name')?.value
+  }, response => {
+    if (!response?.ok) return err(response?.error || 'เน€เธเนเธฒเธซเนเธญเธเนเธกเนเธชเธณเน€เธฃเนเธ');
+    localStorage.setItem(TOKEN_KEY, response.token);
+    enter(response.code, false);
+  });
+});
+
+$('start')?.addEventListener('click', () => socket.emit('host:start'));
+
+document.querySelectorAll('[data-phase]').forEach(button => {
+  button.addEventListener('click', () => socket.emit('host:phase', { phase: button.dataset.phase }));
+});
+
+$('resolve')?.addEventListener('click', () => {
+  socket.emit('host:resolve-vote', {}, response => {
+    if (!response?.ok) err(response?.error || 'เธชเธฃเธธเธเธเธฅเนเธซเธงเธ•เนเธกเนเธชเธณเน€เธฃเนเธ');
+  });
+});
+
+$('leave')?.addEventListener('click', () => {
+  localStorage.removeItem(TOKEN_KEY);
+  location.reload();
+});
+
+socket.on('connect', () => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) return;
+  socket.emit('room:resume', { token }, response => {
+    if (response?.ok) {
+      enter(response.code, response.isHost);
     } else {
-      err(r.error);
+      localStorage.removeItem(TOKEN_KEY);
+      err(response?.error || 'เนเธกเนเธชเธฒเธกเธฒเธฃเธ–เธเธฅเธฑเธเน€เธเนเธฒเธซเนเธญเธเน€เธ”เธดเธกเนเธ”เน เธเธฃเธธเธ“เธฒเน€เธเนเธฒเธซเนเธญเธเนเธซเธกเน');
     }
   });
-};
-
-// เริ่มเกม
-$('start').onclick = () => {
-  socket.emit('host:start');
-};
-
-// เปลี่ยนช่วงเกม
-document.querySelectorAll('[data-phase]').forEach(button => {
-  button.onclick = () => {
-    socket.emit('host:phase', {
-      phase: button.dataset.phase
-    });
-  };
 });
 
-// Host สรุปผลโหวต
-$('resolve').onclick = () => {
-  socket.emit('host:resolve-vote');
-};
-
-// ออกจากห้อง
-$('leave').onclick = () => {
-  location.reload();
-};
-
-// รับบทบาทส่วนตัว
-socket.on('player:private', p => {
-  me = p;
-  myRole = p.role;
-
-  if (p.role && roleInfo[p.role]) {
+socket.on('player:private', player => {
+  me = player;
+  myRole = player.role;
+  if (player.isHost) isHost = true;
+  if (player.role && $('roleBox')) {
     $('roleBox').classList.remove('hidden');
-    $('roleName').textContent = roleInfo[p.role][0];
-    $('roleDesc').textContent = roleInfo[p.role][1];
+    $('roleName').textContent = roleInfo[player.role]?.[0] || player.role;
+    $('roleDesc').textContent = roleInfo[player.role]?.[1] || '';
   } else {
-    $('roleBox').classList.add('hidden');
+    $('roleBox')?.classList.add('hidden');
   }
 });
 
-// รับข้อมูลห้อง
-socket.on('room:update', r => {
-  room = r;
-
-  $('code').textContent = r.code;
-  $('phase').textContent = r.phase.toUpperCase();
-
-  const playerCount = r.players.filter(p => !p.isHost).length;
-
-  $('count').textContent = playerCount;
-  $('maxCount').textContent = r.maxPlayers;
-
-  // แสดงรายชื่อผู้เล่น
-  $('players').innerHTML = r.players.map((p, i) => `
-    <li>
-      <span>
-        ${i + 1}. ${escapeHtml(p.name)}
-        ${p.isHost ? '· HOST' : ''}
-      </span>
-      <small>${p.alive ? '● ยังอยู่' : '✕ ถูกกำจัด'}</small>
-    </li>
-  `).join('');
-
-  // เริ่มเกมได้ตั้งแต่ 3 คน
-  $('start').disabled = !(
-    playerCount >= 3 &&
-    playerCount <= r.maxPlayers &&
-    r.phase === 'lobby'
-  );
-
-  $('start').textContent =
-    r.phase === 'lobby'
-      ? `สุ่มบทบาทและเริ่มเกม (${playerCount}/3 คนขั้นต่ำ)`
-      : 'สุ่มบทบาทแล้ว';
-
-  // แสดงปุ่มจัดการผลโหวต
-  $('voteControls').classList.toggle(
-    'hidden',
-    r.phase !== 'vote'
-  );
-
-  // แสดงรายการกำจัดผู้เล่นสำหรับ Host
-  $('eliminateControls').classList.toggle(
-    'hidden',
-    !['night', 'vote'].includes(r.phase) || !isHost
-  );
-
-  $('eliminateList').innerHTML = r.players
-    .filter(p => p.alive && !p.isHost)
-    .map(p => `
-      <button data-kill="${p.id}">
-        กำจัด ${escapeHtml(p.name)}
-      </button>
-    `).join('');
-
-  document.querySelectorAll('[data-kill]').forEach(button => {
-    button.onclick = () => {
-      if (confirm('ยืนยันกำจัดผู้เล่นคนนี้?')) {
-        socket.emit('host:eliminate', {
-          playerId: button.dataset.kill
-        });
-      }
-    };
-  });
-
-  // ระบบโหวต
-  $('playerControls').classList.toggle(
-    'hidden',
-    isHost || r.phase !== 'vote' || !me?.alive
-  );
-
-  $('voteHint').textContent =
-    myRole === 'Mute'
-      ? 'คุณเป็นคนใบ้: ห้ามพูดหรือพิมพ์ แต่ยังโหวตได้'
-      : 'เลือกผู้เล่นที่สงสัยได้ 1 คน';
-
-  // แสดงเฉพาะผู้เล่นที่ยังมีชีวิตและไม่ใช่ตัวเอง
-  $('voteList').innerHTML = r.players
-    .filter(p => p.alive && !p.isHost && p.id !== socket.id)
-    .map(p => `
-      <button
-        data-vote="${p.id}"
-        class="${myVote === p.id ? 'selected' : ''}"
-        ${!me?.alive ? 'disabled' : ''}
-      >
-        ${myVote === p.id ? '✓ เลือกแล้ว: ' : 'โหวต '}
-        ${escapeHtml(p.name)}
-      </button>
-    `).join('');
-
-  document.querySelectorAll('[data-vote]').forEach(button => {
-    button.onclick = () => {
-      if (!me?.alive) return;
-
-      const targetId = button.dataset.vote;
-
-      socket.emit('vote:cast', { targetId });
-
-      myVote = targetId;
-
-      $('voteStatus').textContent = 'ส่งคะแนนแล้ว';
-
-      // แสดงเป้าหมายที่เลือก
-      document.querySelectorAll('[data-vote]').forEach(b => {
-        const selected = b.dataset.vote === myVote;
-        b.classList.toggle('selected', selected);
-        b.textContent =
-          (selected ? '✓ เลือกแล้ว: ' : 'โหวต ') +
-          b.textContent.replace(/^(✓ เลือกแล้ว: |โหวต )/, '');
-      });
-    };
-  });
-
-  // ล้างคะแนนที่เลือกเมื่อออกจากช่วงโหวต
-  if (r.phase !== 'vote') {
+socket.on('room:update', updatedRoom => {
+  room = updatedRoom;
+  if (currentPhase !== updatedRoom.phase) {
+    currentPhase = updatedRoom.phase;
     myVote = null;
-    $('voteStatus').textContent = '';
+    if ($('voteStatus')) $('voteStatus').textContent = '';
   }
 
-  // แสดงผลเกม
-  $('result').classList.toggle(
-    'hidden',
-    r.phase !== 'result'
-  );
+  if ($('code')) $('code').textContent = updatedRoom.code;
+  if ($('phase')) $('phase').textContent = updatedRoom.phase.toUpperCase();
+  const players = updatedRoom.players || [];
+  const playerCount = players.filter(player => !player.isHost).length;
+  if ($('count')) $('count').textContent = playerCount;
+  if ($('maxCount')) $('maxCount').textContent = updatedRoom.maxPlayers;
 
-  if (r.phase === 'result') {
-    const winnerText =
-      r.result === 'Werewolves'
-        ? '🐺 ฝ่ายหมาป่าชนะ'
-        : r.result === 'Villagers'
-          ? '🌕 ฝ่ายชาวบ้านชนะ'
-          : '🌑 เกมสิ้นสุดแล้ว';
+  if ($('players')) {
+    $('players').innerHTML = players.map((player, index) => `
+      <li>
+        <span>${index + 1}. ${escapeHtml(player.name)} ${player.isHost ? 'ยท HOST' : ''}</span>
+        <small>${player.connected === false ? 'โ— เธซเธฅเธธเธ”เธเธฒเธฃเน€เธเธทเนเธญเธกเธ•เนเธญ' : player.alive ? 'โ— เธขเธฑเธเธญเธขเธนเน' : 'โ• เธ–เธนเธเธเธณเธเธฑเธ”'}</small>
+      </li>
+    `).join('');
+  }
 
-    $('result').innerHTML = `
-      <p class="eyebrow">THE GAME IS OVER</p>
+  if ($('start')) {
+    $('start').disabled = !(playerCount >= 3 && playerCount <= updatedRoom.maxPlayers && updatedRoom.phase === 'lobby');
+    $('start').textContent = updatedRoom.phase === 'lobby'
+      ? `เธชเธธเนเธกเธเธ—เธเธฒเธ—เนเธฅเธฐเน€เธฃเธดเนเธกเน€เธเธก (${playerCount}/3 เธเธเธเธฑเนเธเธ•เนเธณ)`
+      : 'เธชเธธเนเธกเธเธ—เธเธฒเธ—เนเธฅเนเธง';
+  }
 
-      <h2>${winnerText}</h2>
+  $('voteControls')?.classList.toggle('hidden', updatedRoom.phase !== 'vote');
+  $('eliminateControls')?.classList.toggle('hidden', !['night', 'vote'].includes(updatedRoom.phase) || !isHost);
 
-      <p>เปิดเผยบทบาทผู้เล่น</p>
-
-      ${r.players.map(p => `
-        <p>
-          ${escapeHtml(p.name)} —
-          ${roleInfo[p.role]?.[0] || 'HOST'}
-          ${p.alive ? '' : ' · ถูกกำจัด'}
-        </p>
-      `).join('')}
-
-      ${isHost ? `
-        <button id="restartGame" type="button">
-          ↻ เริ่มเกมใหม่
-        </button>
-      ` : `
-        <p>รอ Host เริ่มเกมรอบใหม่...</p>
-      `}
-    `;
-
-    // ปุ่มเริ่มเกมใหม่สำหรับ Host
-    const restartButton = $('restartGame');
-
-    if (restartButton) {
-      restartButton.onclick = () => {
-        if (!confirm('เริ่มเกมใหม่โดยให้สมาชิกทุกคนอยู่ในห้องเดิม?')) {
-          return;
+  if ($('eliminateList')) {
+    $('eliminateList').innerHTML = players.filter(p => p.alive && !p.isHost)
+      .map(p => `<button type="button" data-kill="${escapeAttr(p.id)}">เธเธณเธเธฑเธ” ${escapeHtml(p.name)}</button>`).join('');
+    document.querySelectorAll('[data-kill]').forEach(button => {
+      button.addEventListener('click', () => {
+        if (confirm('เธขเธทเธเธขเธฑเธเธเธณเธเธฑเธ”เธเธนเนเน€เธฅเนเธเธเธเธเธตเน?')) {
+          socket.emit('host:eliminate', { playerId: button.dataset.kill });
         }
+      });
+    });
+  }
 
-        restartButton.disabled = true;
-        restartButton.textContent = 'กำลังเริ่มเกมใหม่...';
+  $('playerControls')?.classList.toggle('hidden', isHost || updatedRoom.phase !== 'vote' || !me?.alive);
+  if ($('voteHint')) {
+    $('voteHint').textContent = myRole === 'Mute'
+      ? 'เธเธธเธ“เน€เธเนเธเธเธเนเธเน: เธซเนเธฒเธกเธเธนเธ”เธซเธฃเธทเธญเธเธดเธกเธเน เนเธ•เนเธขเธฑเธเนเธซเธงเธ•เนเธ”เน'
+      : 'เน€เธฅเธทเธญเธเธเธนเนเน€เธฅเนเธเธ—เธตเนเธชเธเธชเธฑเธข เธซเธฃเธทเธญเน€เธฅเธทเธญเธเนเธกเนเนเธซเธงเธ•';
+  }
 
+  // เนเธชเธ”เธเน€เธเธฃเธทเนเธญเธเธซเธกเธฒเธข โ“ เธเนเธฒเธเธเธทเนเธญเธเธเธ—เธตเนเน€เธฃเธฒเน€เธฅเธทเธญเธเนเธซเธงเธ•
+  if ($('voteList')) {
+    const candidates = players.filter(p => p.alive && !p.isHost && p.id !== socket.id);
+    $('voteList').innerHTML = candidates.map(player => {
+      const selected = myVote === player.id;
+      return `<button type="button" data-vote="${escapeAttr(player.id)}" data-player-name="${escapeAttr(player.name)}" class="${selected ? 'selected' : ''}" aria-pressed="${selected}">
+        ${selected ? 'โ“ ' : ''}${escapeHtml(player.name)}
+      </button>`;
+    }).join('') + `
+      <button type="button" data-abstain="true" class="${myVote === 'ABSTAIN' ? 'selected' : ''}" aria-pressed="${myVote === 'ABSTAIN'}">
+        ${myVote === 'ABSTAIN' ? 'โ“ ' : ''}เนเธกเนเนเธซเธงเธ•
+      </button>`;
+
+    document.querySelectorAll('[data-vote]').forEach(button => {
+      button.addEventListener('click', () => {
+        socket.emit('vote:cast', { targetId: button.dataset.vote }, response => {
+          if (!response?.ok) return err(response?.error || 'เธชเนเธเธเธฐเนเธเธเนเธกเนเธชเธณเน€เธฃเนเธ');
+          myVote = button.dataset.vote;
+          renderVoteSelection();
+          if ($('voteStatus')) $('voteStatus').textContent = 'เธชเนเธเธเธฐเนเธเธเนเธฅเนเธง';
+        });
+      });
+    });
+    document.querySelector('[data-abstain]')?.addEventListener('click', () => {
+      socket.emit('vote:cast', { targetId: null }, response => {
+        if (!response?.ok) return err(response?.error || 'เธชเนเธเธเธฐเนเธเธเนเธกเนเธชเธณเน€เธฃเนเธ');
+        myVote = 'ABSTAIN';
+        renderVoteSelection();
+        if ($('voteStatus')) $('voteStatus').textContent = 'เน€เธฅเธทเธญเธเนเธกเนเนเธซเธงเธ•เนเธฅเนเธง';
+      });
+    });
+  }
+
+  if ($('result')) {
+    $('result').classList.toggle('hidden', updatedRoom.phase !== 'result');
+    if (updatedRoom.phase === 'result') {
+      const winnerText = updatedRoom.result === 'Werewolves'
+        ? '๐บ เธเนเธฒเธขเธซเธกเธฒเธเนเธฒเธเธเธฐ'
+        : updatedRoom.result === 'Villagers'
+          ? '๐• เธเนเธฒเธขเธเธฒเธงเธเนเธฒเธเธเธเธฐ'
+          : '๐‘ Host เธเธเน€เธเธก';
+      $('result').innerHTML = `
+        <p class="eyebrow">THE GAME IS OVER</p>
+        <h2>${winnerText}</h2>
+        <p>เน€เธเธดเธ”เน€เธเธขเธเธ—เธเธฒเธ—เธเธนเนเน€เธฅเนเธ</p>
+        ${players.map(p => `<p>${escapeHtml(p.name)} โ€” ${roleInfo[p.role]?.[0] || (p.isHost ? 'HOST' : 'เธขเธฑเธเนเธกเนเธกเธตเธเธ—เธเธฒเธ—')}</p>`).join('')}
+        ${isHost ? '<button id="restartGame" type="button">โป เน€เธฃเธดเนเธกเน€เธเธกเนเธซเธกเน</button>' : '<p>เธฃเธญ Host เน€เธฃเธดเนเธกเน€เธเธกเธฃเธญเธเนเธซเธกเน...</p>'}
+      `;
+      $('restartGame')?.addEventListener('click', () => {
+        const button = $('restartGame');
+        button.disabled = true;
         socket.emit('host:restart', {}, response => {
           if (!response?.ok) {
-            alert(response?.error || 'เริ่มเกมใหม่ไม่สำเร็จ');
-            restartButton.disabled = false;
-            restartButton.textContent = '↻ เริ่มเกมใหม่';
+            button.disabled = false;
+            err(response?.error || 'เน€เธฃเธดเนเธกเน€เธเธกเนเธซเธกเนเนเธกเนเธชเธณเน€เธฃเนเธ');
           }
         });
-      };
+      });
     }
   }
 });
 
-// สถานะการโหวต
-socket.on('vote:status', s => {
-  $('voteStatus').textContent =
-    `ส่งคะแนนแล้ว ${s.count}/${s.total} คน`;
+function renderVoteSelection() {
+  if (!room || room.phase !== 'vote' || !$('voteList')) return;
+  $('voteList').querySelectorAll('[data-vote]').forEach(button => {
+    const selected = myVote === button.dataset.vote;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+    const name = button.dataset.playerName || button.textContent.replace(/^โ“\s*/, '');
+    button.textContent = `${selected ? 'โ“ ' : ''}${name}`;
+  });
+  const abstain = $('voteList').querySelector('[data-abstain]');
+  if (abstain) {
+    const selected = myVote === 'ABSTAIN';
+    abstain.classList.toggle('selected', selected);
+    abstain.setAttribute('aria-pressed', String(selected));
+    abstain.textContent = `${selected ? 'โ“ ' : ''}เนเธกเนเนเธซเธงเธ•`;
+  }
+}
+
+socket.on('vote:status', status => {
+  if ($('voteStatus')) $('voteStatus').textContent = `เธชเนเธเธเธฐเนเธเธเนเธฅเนเธง ${status.count}/${status.total} เธเธ`;
 });
 
-// ป้องกัน HTML injection
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[c]));
-}
+socket.on('vote:resolved', result => {
+  if (!$('voteStatus')) return;
+  $('voteStatus').textContent = result.eliminated
+    ? `เธเธฅเนเธซเธงเธ•: ${result.eliminated} เธ–เธนเธเธเธณเธเธฑเธ”`
+    : result.tie ? 'เธเธฅเนเธซเธงเธ•เน€เธชเธกเธญ เนเธกเนเธกเธตเธเธนเนเธ–เธนเธเธเธณเธเธฑเธ”'
+      : 'เนเธกเนเธกเธตเธเธฐเนเธเธเนเธซเธงเธ• เนเธกเนเธกเธตเธเธนเนเธ–เธนเธเธเธณเธเธฑเธ”';
+});
 
-// รับรหัสห้องจาก QR Code
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[char]));
+}
+function escapeAttr(value) { return escapeHtml(value); }
+
 const params = new URLSearchParams(location.search);
-
-if (params.get('room')) {
-  $('roomCode').value = params.get('room');
-}
+if (params.get('room') && $('roomCode')) $('roomCode').value = params.get('room');
